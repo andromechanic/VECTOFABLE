@@ -1,0 +1,38 @@
+name: Headless renderer feasibility
+
+on:
+  push:
+    branches: [ci/renderer-spike]
+  pull_request:
+    paths:
+      - 'spikes/motion_canvas_headless/**'
+      - '.github/workflows/renderer-spike.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: spikes/motion_canvas_headless
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: spikes/motion_canvas_headless/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --with-deps --only-shell chromium
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm test
+      - run: node render.mjs sample.json output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: renderer-spike
+          path: spikes/motion_canvas_headless/output/
+          if-no-files-found: error

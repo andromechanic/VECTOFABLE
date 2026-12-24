@@ -1,0 +1,8 @@
+{
+  "width": 640,
+  "height": 360,
+  "fps": 24,
+  "duration": 2,
+  "shape": {"size": 90, "fromX": -175, "toX": 175, "color": "#df6b49"},
+  "text": "A frame at a time"
+}
