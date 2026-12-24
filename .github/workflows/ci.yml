@@ -1,0 +1,72 @@
+name: Package checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install ".[dev]"
+      - run: python -m pytest -q
+      - if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.11'
+        run: |
+          python -m ruff check src tests examples
+          python -m ruff format --check src tests examples
+          python -m mypy src/vectofable
+
+  linux-render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.18.0'
+      - run: python -m pip install ".[dev]"
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          npx --yes playwright@1.66.1 install-deps chromium
+          vectofable setup --yes
+      - name: Verify native modelling tool
+        shell: bash
+        run: |
+          work="$RUNNER_TEMP/sculta"
+          mkdir -p "$work"
+          archive="$work/sculta.tar.gz"
+          curl --fail --silent --show-error --location \
+            https://github.com/wrong-nebula/sculta/releases/download/v0.5.0/sculta-linux-x86_64-musl.tar.gz \
+            --output "$archive"
+          printf '%s  %s\n' 376e6c287dc23b3622499f3f01a407b3445799592fa677d11553ae0c3d2674bc "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$work"
+          executable=$(find "$work" -type f -name sculta -print -quit)
+          test -n "$executable"
+          "$executable" --version
+          echo "SCULTA_BIN=$executable" >> "$GITHUB_ENV"
+      - run: python -m pytest -q
+        env:
+          VECTOFABLE_TEST_RENDER: '1'

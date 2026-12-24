@@ -1,0 +1,1 @@
+"""Vectofable command-line interface."""

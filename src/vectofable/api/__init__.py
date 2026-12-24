@@ -1,0 +1,1 @@
+"""Public authoring objects."""
