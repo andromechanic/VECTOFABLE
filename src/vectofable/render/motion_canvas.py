@@ -18,6 +18,9 @@ from .runtime import executable, renderer_command, runtime_environment
 
 
 def _run(args: list[str], *, cwd: Path, timeout: float) -> None:
+    creation_flags = 0
+    if sys.platform == "win32":
+        creation_flags = subprocess.CREATE_NEW_PROCESS_GROUP
     with NamedTemporaryFile(
         prefix="vectofable-render-", suffix=".log", delete=False
     ) as log:
@@ -31,9 +34,7 @@ def _run(args: list[str], *, cwd: Path, timeout: float) -> None:
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 start_new_session=os.name != "nt",
-                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP
-                if os.name == "nt"
-                else 0,
+                creationflags=creation_flags,
             ) as process:
                 try:
                     status = process.wait(timeout)
